@@ -181,7 +181,7 @@ Em Unificar nomes, tocar em "N reg. ›" abre a lista dos registros que usam aqu
 
 **Produtos (itens iguais somados):** é um tipo de relatório (campo "Tipo de relatório"), só com o resumo por produto — sem lançamentos, fornecedor nem etapa. Foi retirada a opção "Produto" de "Agrupar por" do relatório detalhado, para não listar lançamentos por baixo.
 
-**Versão:** o sistema mostra a versão em Configurações (e no rodapé dos relatórios). Hoje: **versão 31 (25/11/2026)**. A cada entrega sobe junto: `APP_VERSAO` no HTML e o número do cache no `sw.js` (`obra-c08-v31`).
+**Versão:** o sistema mostra a versão em Configurações (e no rodapé dos relatórios). Hoje: **versão 33 (16/12/2026)**. A cada entrega sobe junto: `APP_VERSAO` no HTML e o número do cache no `sw.js` (`obra-c08-v33`).
 
 **Mão de obra nos produtos somados:** tudo que tem o tipo "Mão de obra" vira uma linha só, "Mão de obra - Todos" (também na tela Itens).
 
@@ -199,3 +199,6 @@ Em **Cotações → Importar PDF / foto** agora dá para mandar uma foto (JPG/PN
 - o frete vira um item "Frete";
 - no fim aparece "✓ fecha com o TOTAL" ou, se não fechou, quanto falta (item não lido). Nada é salvo antes de você conferir o formulário.
 - O nome do fornecedor vem do nome do arquivo quando ele é um nome de verdade (ex.: "Nota carajas.pdf" → Carajas).
+
+## Diagnóstico de login (versão 33)
+Se o login mostrar "Não consegui falar com a nuvem", a tela agora exibe o detalhe técnico e testa sozinha o endereço do Supabase. O link "Testar conexão com a nuvem" repete o teste. Resultado típico de projeto pausado: nenhuma resposta ou erro 5xx/404 — nesse caso, Supabase → Restore project.

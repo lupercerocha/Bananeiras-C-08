@@ -535,7 +535,9 @@ a{color:var(--teal)}
     <p style="text-align:center;color:#8FB8C4;font-size:11.5px;margin-top:14px">Os dados sincronizam entre seus aparelhos automaticamente.</p>
     <p id="ag_teste" style="text-align:center;margin-top:10px;display:none">
       <a href="#" onclick="modoTeste();return false" style="color:#8FB8C4;font-size:11.5px;text-decoration:underline">Entrar sem a nuvem (dados deste aparelho)</a>
+      <br><a href="#" onclick="testarNuvem();return false" style="color:#8FB8C4;font-size:11.5px;text-decoration:underline;display:inline-block;margin-top:8px">Testar conexão com a nuvem</a>
     </p>
+    <p id="ag_diag" style="text-align:center;color:#cfe3ea;font-size:12px;margin:10px 4px 0;display:none;line-height:1.45"></p>
   </div>
 </div>
 
@@ -893,6 +895,23 @@ function modoTeste(){
   render();
   toast('Modo local: nada será enviado para a nuvem');
 }
+/* diagnóstico: pergunta direto ao Supabase se ele está de pé e diz o que significa a resposta */
+async function testarNuvem(){
+  const el=document.getElementById('ag_diag'); el.style.display='block'; el.textContent='Testando a conexão...';
+  const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),12000);
+  try{
+    const r=await fetch(SUPA_URL+'/auth/v1/health',{headers:{apikey:SUPA_KEY},signal:ctl.signal,cache:'no-store'});
+    clearTimeout(to);
+    const txt=(await r.text()).slice(0,120);
+    if(r.ok) el.innerHTML='✓ A nuvem está no ar (resposta '+r.status+'). Se o login ainda falha, o problema é a senha ou a tabela de dados: tente de novo e me mande o "detalhe" que aparece em vermelho.';
+    else if(r.status===401||r.status===403) el.innerHTML='A nuvem respondeu '+r.status+': a chave do app não é aceita. Detalhe: '+txt;
+    else if(r.status===404||r.status>=500) el.innerHTML='A nuvem respondeu '+r.status+'. Isso é típico de projeto <b>pausado ou removido</b> no Supabase. Abra supabase.com/dashboard e veja o projeto. Detalhe: '+txt;
+    else el.innerHTML='A nuvem respondeu '+r.status+'. Detalhe: '+txt;
+  }catch(e){
+    clearTimeout(to);
+    el.innerHTML=(navigator.onLine===false?'Este aparelho está sem internet.':'<b>Nenhuma resposta</b> do endereço da nuvem. Com internet funcionando, isso quase sempre é projeto <b>pausado</b> no Supabase (supabase.com/dashboard → Restore project), ou o endereço do projeto mudou.')+' ('+(e&&e.name==='AbortError'?'tempo esgotado':String(e&&e.message||e).slice(0,60))+')';
+  }
+}
 async function fazerLogin(){
   const email=document.getElementById('ag_email').value.trim();
   const senha=document.getElementById('ag_senha').value;
@@ -903,10 +922,14 @@ async function fazerLogin(){
   const {data,error}=await supa.auth.signInWithPassword({email,password:senha});
   btn.textContent='Entrar'; btn.disabled=false;
   if(error){
-    const semRede=/fetch|network|failed|relation|does not exist|schema/i.test(error.message||'');
-    erro.textContent=semRede?'Não consegui falar com a nuvem agora.':'E-mail ou senha incorretos.';
+    const msg=String(error.message||''), st=error.status||'';
+    const senhaErrada=/invalid login credentials|invalid.*credentials/i.test(msg)||st===400&&/credentials/i.test(msg);
+    const semRede=!senhaErrada&&/fetch|network|failed|relation|does not exist|schema|timeout|load/i.test(msg)||(!senhaErrada&&!st);
+    erro.textContent=senhaErrada?'E-mail ou senha incorretos.':semRede?'Não consegui falar com a nuvem agora.':'A nuvem respondeu com erro: '+msg;
+    if(!senhaErrada) erro.textContent+=' (detalhe: '+(st?st+' · ':'')+msg.slice(0,90)+')';
     erro.style.display='block';
     document.getElementById('ag_teste').style.display='block';
+    if(!senhaErrada) testarNuvem();
     return;
   }
   await entrarNoApp(data.session);
@@ -4581,7 +4604,21 @@ const chaveProduto=desc=>alfa2(nomeProduto(desc));
 const ehMaoObra=l=>alfa2(l.familia||'')==='mao de obra';
 const nomeProdutoL=l=>ehMaoObra(l)?'Mão de obra - Todos':nomeProduto(l.desc);
 const chaveProdutoL=l=>alfa2(nomeProdutoL(l));
-const APP_VERSAO='31', APP_VERSAO_DATA='25/11/2026';   /* subir a cada entrega, junto com o sw.js */
+const APP_VERSAO='33', APP_VERSAO_DATA='25/11/2026';   /* subir a cada entrega, junto com o sw.js */
+/* histórico: a cada entrega entra uma linha NO TOPO (versão, data, o que mudou) — igual ao CHANGELOG.md */
+const HISTORICO_VERSOES=[
+ {v:'33',d:'16/12/2026',t:['Tela de login mostra o motivo real do erro da nuvem e tem o botão "Testar conexão com a nuvem" (diz se o Supabase está pausado, fora do ar ou se a senha é que está errada)']},
+ {v:'32',d:'25/11/2026',t:['Histórico de versões dentro do sistema (Configurações → Versão do sistema)','Arquivos entregues agora com a versão no nome e CHANGELOG.md']},
+ {v:'31',d:'25/11/2026',t:['Importar orçamento por foto (JPG/PNG) ou PDF escaneado, com giro automático e conferência com o TOTAL','Desconto do item entra no preço unitário; frete vira item','Botão "Importar PDF / foto" em Cotações']},
+ {v:'30',d:'25/11/2026',t:['Campo de fornecedor fecha a lista ao dar Tab','Arrastar vários arquivos para anexar na cotação','Removido "Código e fornecedor do item" da descrição']},
+ {v:'1–29',d:'até 25/11/2026',t:['Sem registro por versão. As funções dessa fase estão descritas no README.md (unificar nomes, relatórios, IDs, conferir entradas etc.)']}
+];
+function verHistoricoVersoes(){
+  abrir(`<h2>Histórico de versões</h2><p class="sub">Você está na versão <b>${APP_VERSAO}</b> (${APP_VERSAO_DATA})</p>
+  ${HISTORICO_VERSOES.map(h=>`<div class="card" style="box-shadow:none;margin-top:10px"><b>Versão ${h.v}</b> <small style="color:var(--muted)">· ${h.d}</small>
+    <ul style="margin:6px 0 0 18px;padding:0;font-size:13.5px">${h.t.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}
+  <button class="btn ghost mini" style="margin-top:12px" onclick="fechar()">Fechar</button>`);
+}
 const fmtQtd=n=>Math.round(+n||0).toLocaleString('pt-BR');   /* quantidade é sempre número inteiro */
 /* ---------- nomes sem repetição: ao salvar, usa a grafia já cadastrada (ignora maiúscula, acento, espaço e pontuação) ---------- */
 const nomeKey=s=>alfa2(s).replace(/[^a-z0-9]/g,'');
@@ -7941,6 +7978,7 @@ function renderIO(){
   document.getElementById('ioBody').innerHTML=`<h2>Configurações</h2>
   <p class="sub">Backup, sincronização, cadastros e ajustes da obra · <b>Versão ${APP_VERSAO}</b> (${APP_VERSAO_DATA})</p>
   <div class="card" style="box-shadow:none;margin-top:10px">
+    <div class="stat" style="cursor:pointer" onclick="verHistoricoVersoes()"><span>Versão do sistema</span><b class="mono">${APP_VERSAO} ›</b></div>
     <div class="stat" style="cursor:pointer" onclick="verResumoCfg('lanc')"><span>Lançamentos</span><b class="mono">${DB.lanc.length} ›</b></div>
     <div class="stat" style="cursor:pointer" onclick="verResumoCfg('cot')"><span>Cotações abertas</span><b class="mono">${DB.cot.filter(c=>c.status==='aberta').length} ›</b></div>
     <div class="stat" style="cursor:pointer" onclick="verResumoCfg('fotos')"><span>Fotos no álbum</span><b class="mono">${DB.fotos.length} ›</b></div>
